@@ -31,10 +31,11 @@ This is an unofficial fan mod. It isn't affiliated with or endorsed by the RATZ 
 
 ## Install (Windows or Linux/Proton)
 
-1. Install [BepInEx 5 (x64)](https://github.com/BepInEx/BepInEx/releases) by extracting it next to `RatzInstagib.exe`.
-2. **Linux/Proton only:** set the Steam launch options to `WINEDLLOVERRIDES="winhttp=n,b" %command%`.
-3. Start the game once, then quit.
-4. Copy `ratz-lg.dll` into `BepInEx/plugins/`.
+**Easiest:** download `ratz-lg-<version>-with-BepInEx.zip` from the [latest release](https://github.com/Kraaaait/ratz-lg/releases/latest) and extract everything into your RATZ Instagib folder, next to `RatzInstagib.exe`. (In Steam: right-click the game > Manage > Browse local files.)
+
+- **Linux / Steam Deck (Proton) only:** also set the game's Steam launch options to `WINEDLLOVERRIDES="winhttp=n,b" %command%`.
+
+**If you already have BepInEx 5 (x64):** download `ratz-lg.dll` from the release and put it in `BepInEx/plugins/`, replacing any older version.
 
 To uninstall, delete `ratz-lg.dll`. To remove BepInEx too, delete `winhttp.dll`.
 
