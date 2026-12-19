@@ -62,6 +62,12 @@ namespace RatzLg
             _src.PlayOneShot(_custom ?? _builtIn, Mathf.Clamp(_p.HitSoundVolume, 0, 100) / 100f);
         }
 
+        /// <summary>Preview from the settings window: ignores the on/off switch and spacing.</summary>
+        public void PlayTest()
+        {
+            _src.PlayOneShot(_custom ?? _builtIn, Mathf.Clamp(_p.HitSoundVolume, 0, 100) / 100f);
+        }
+
         /// <summary>A short bright tink: two decaying partials with a 1 ms attack.</summary>
         private static AudioClip Synthesize()
         {

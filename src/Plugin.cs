@@ -13,7 +13,7 @@ namespace RatzLg
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "ratz.lg";
-        public const string Version = "0.3.0";
+        public const string Version = "0.4.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -23,20 +23,26 @@ namespace RatzLg
         internal HitSound HitSound;
 
         // Host (written to the room when the host turns modes on or off)
-        private ConfigEntry<KeyCode> _toggleKey, _vampKey;
-        private ConfigEntry<int> _maxHealth, _damage, _hitIntervalMs;
-        private ConfigEntry<float> _range, _botAccuracy;
+        internal ConfigEntry<KeyCode> _toggleKey, _vampKey;
+        internal ConfigEntry<int> _maxHealth, _damage, _hitIntervalMs;
+        internal ConfigEntry<float> _range, _botAccuracy;
 
         // Beam (the options of the plusplus QL client)
-        private ConfigEntry<BeamStyle> _beamStyle;
-        private ConfigEntry<Color> _beamColour;
-        private ConfigEntry<int> _beamWidth, _beamOpacity;
-        private ConfigEntry<bool> _hideOthers;
+        internal ConfigEntry<BeamStyle> _beamStyle;
+        internal ConfigEntry<Color> _beamColour;
+        internal ConfigEntry<int> _beamWidth, _beamOpacity;
+        internal ConfigEntry<bool> _hideOthers;
 
         // Sound / HUD
-        private ConfigEntry<bool> _hitSoundOn, _showHealth;
-        private ConfigEntry<int> _hitSoundVolume, _hitSoundMinInterval;
-        private ConfigEntry<string> _hitSoundFile;
+        internal ConfigEntry<bool> _hitSoundOn, _showHealth;
+        internal ConfigEntry<int> _hitSoundVolume, _hitSoundMinInterval;
+        internal ConfigEntry<string> _hitSoundFile;
+
+        // Settings window
+        internal ConfigEntry<KeyCode> _menuKey;
+        internal ConfigEntry<bool> _windowCollapsed;
+        internal ConfigEntry<float> _windowX, _windowY;
+        private SettingsWindow _window;
 
         internal BeamStyle Style => _beamStyle.Value;
         internal Color BeamColour => _beamColour.Value;
@@ -75,11 +81,22 @@ namespace RatzLg
 
             _showHealth = Config.Bind("HUD", "ShowHealth", true, "Show your health at the bottom centre of the screen.");
 
+            _menuKey = Config.Bind("Window", "MenuKey", KeyCode.F8, "Collapse/expand the settings panel (it shows while the Esc menu is open).");
+            _windowCollapsed = Config.Bind("Window", "Collapsed", false, "Settings panel collapsed.");
+            _windowX = Config.Bind("Window", "X", 99999f, "Settings panel position (large X = right edge).");
+            _windowY = Config.Bind("Window", "Y", 80f, "Settings panel position.");
+
+            // The settings window changes values every frame while dragging a slider:
+            // keep them in memory and write the file when the menu closes or the game quits.
+            Config.SaveOnConfigSet = false;
+            Config.Save();
+
             Directory.CreateDirectory(HitSound.Folder);
             Beams = new Beams(this);
             HitSound = new HitSound(this);
             HitSound.Reload();
             _hitSoundFile.SettingChanged += (s, e) => HitSound.Reload();
+            _window = new SettingsWindow(this);
 
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(PlayerCamPatch));
@@ -97,9 +114,10 @@ namespace RatzLg
         {
             try
             {
+                _window.Update();
                 HostKeys();
+                FlushRoomPush();
                 TrackRespawns();
-                Beams.Tick();
                 Stats.Tick();
             }
             catch (Exception e) { Log.LogWarning("Update: " + e.Message); }
@@ -109,16 +127,42 @@ namespace RatzLg
 
         private void HostKeys()
         {
-            if (MainSettingsV2.Chatting || !RoomSettings.RoomAllowsMod() || !RoomSettings.IsHost) return;
+            if (MainSettingsV2.Chatting || _window.Rebinding || !RoomSettings.RoomAllowsMod() || !RoomSettings.IsHost) return;
 
             bool on = RoomSettings.Active, vamp = RoomSettings.Vamp;
             if (Input.GetKeyDown(_toggleKey.Value)) on = !on;
             else if (Input.GetKeyDown(_vampKey.Value) && on) vamp = !vamp;
             else return;
 
-            RoomSettings.Push(on, vamp, _maxHealth.Value, _damage.Value, _hitIntervalMs.Value, _range.Value);
-            Log.LogInfo($"LG {(on ? "ON" : "OFF")}, Vamp {(vamp ? "ON" : "OFF")}, {_maxHealth.Value} HP, {_damage.Value} dmg / {_hitIntervalMs.Value} ms");
+            PushRoom(on, vamp);
         }
+
+        /// <summary>Host: write the room rules now.</summary>
+        internal void PushRoom(bool on, bool vamp)
+        {
+            if (!RoomSettings.RoomAllowsMod() || !RoomSettings.IsHost) return;
+            RoomSettings.Push(on, vamp, _maxHealth.Value, _damage.Value, _hitIntervalMs.Value, _range.Value);
+            _pushAt = -1f;
+            Log.LogInfo($"LG {(on ? "ON" : "OFF")}, Vamp {(vamp ? "ON" : "OFF")}, {_maxHealth.Value} HP, {_damage.Value} dmg / {_hitIntervalMs.Value} ms, range {_range.Value:0}");
+        }
+
+        private float _pushAt = -1f;
+
+        /// <summary>Host: push the rules shortly (sliders call this every frame while dragged).</summary>
+        internal void RequestRoomPush() { if (_pushAt < 0f) _pushAt = Time.unscaledTime + 0.25f; }
+
+        private void FlushRoomPush()
+        {
+            if (_pushAt < 0f || Time.unscaledTime < _pushAt) return;
+            PushRoom(RoomSettings.Active, RoomSettings.Vamp);
+        }
+
+        internal void SaveConfig()
+        {
+            try { Config.Save(); } catch (Exception e) { Log.LogWarning("Config save failed: " + e.Message); }
+        }
+
+        private void OnApplicationQuit() { SaveConfig(); }
 
         // ---- health bookkeeping ---------------------------------------------------------
 
@@ -188,6 +232,8 @@ namespace RatzLg
 
         private void OnGUI()
         {
+            try { _window.Draw(); } catch (Exception e) { Log.LogWarning("Settings window: " + e.Message); }
+
             bool allowed, active, host;
             try { allowed = RoomSettings.RoomAllowsMod(); active = RoomSettings.Active; host = RoomSettings.IsHost; }
             catch { return; }
@@ -206,7 +252,7 @@ namespace RatzLg
             {
                 string label = "LG" + (RoomSettings.Vamp ? "  ·  VAMP" : "");
                 Shadowed(new Rect(0, 8 * s, Screen.width, 30 * s), label, _top, new Color(0.75f, 0.9f, 1f));
-                if (host) Shadowed(new Rect(0, 30 * s, Screen.width, 26 * s), $"{_toggleKey.Value}: LG off   {_vampKey.Value}: Vamp", _top, new Color(1, 1, 1, 0.35f));
+                if (host) Shadowed(new Rect(0, 30 * s, Screen.width, 26 * s), $"{_toggleKey.Value}: LG off   {_vampKey.Value}: Vamp   Esc: settings", _top, new Color(1, 1, 1, 0.35f));
 
                 if (_showHealth.Value)
                 {

@@ -8,13 +8,17 @@ namespace RatzLg
 
     /// <summary>
     /// Draws the local beam and one beam per other shooter (players and bots, by shooter key).
-    /// Those beams start at the shooter's model and follow the aim direction they broadcast,
-    /// smoothed between updates.
+    /// Other shooters' beams are anchored to their *visible* model, which RATZ smooths
+    /// separately from the raw network position. They start at the model's weapon pivot
+    /// (where the game's own rails start) and follow the aim direction the shooter
+    /// broadcasts. Positions are updated just before rendering, after the game has moved
+    /// the models for this frame.
     /// </summary>
     internal sealed class Beams
     {
         private const float RemoteTimeout = 0.25f;   // hide a remote beam if updates stop
         private const float EyeHeight = 0.33f;       // PlayerCam sits this far above the player
+        private const float ModelDrop = 0.1078f;     // RATZ draws the model this far below the player
 
         private sealed class Remote
         {
@@ -28,7 +32,20 @@ namespace RatzLg
         private BeamLine _local;
         private readonly Dictionary<int, Remote> _remotes = new Dictionary<int, Remote>();
 
-        public Beams(Plugin p) { _p = p; }
+        private int _lastFrame = -1;
+
+        public Beams(Plugin p)
+        {
+            _p = p;
+            Camera.onPreCull += OnPreCull;
+        }
+
+        private void OnPreCull(Camera cam)
+        {
+            if (Time.frameCount == _lastFrame) return;   // once per frame, whatever the camera count
+            _lastFrame = Time.frameCount;
+            try { Tick(); } catch (System.Exception e) { Plugin.Log.LogWarning("Beams: " + e.Message); }
+        }
 
         public void ShowLocal(Vector3 start, Vector3 end)
         {
@@ -53,15 +70,14 @@ namespace RatzLg
             r.LastSeen = Time.time;
         }
 
-        /// <summary>Called every frame from the plugin.</summary>
-        public void Tick()
+        private void Tick()
         {
             bool show = RoomSettings.Active && !_p.HideOthers;
             foreach (var kv in _remotes)
             {
                 var r = kv.Value;
-                Transform shooter;
-                bool alive = Entities.Alive(kv.Key, out shooter);
+                GameObject model;
+                bool alive = Entities.Alive(kv.Key, out model);
                 if (!show || !r.Firing || !alive || Time.time - r.LastSeen > RemoteTimeout)
                 {
                     r.Line.Hide();
@@ -71,8 +87,10 @@ namespace RatzLg
                 r.Dir = Vector3.Slerp(r.Dir, r.TargetDir, k).normalized;
                 r.Length = Mathf.Lerp(r.Length, r.TargetLength, k);
 
-                Vector3 start = shooter.position + Vector3.up * EyeHeight;
-                r.Line.Draw(start, start + r.Dir * r.Length, _p.Style, _p.BeamColour, _p.BeamWidth, _p.BeamOpacity);
+                Vector3 eye = model.transform.position + Vector3.up * (EyeHeight + ModelDrop);
+                var anim = model.GetComponent<Rat_Anim>();
+                Vector3 start = anim != null && anim.WeppnFirePivot != null ? anim.WeppnFirePivot.transform.position : eye;
+                r.Line.Draw(start, eye + r.Dir * r.Length, _p.Style, _p.BeamColour, _p.BeamWidth, _p.BeamOpacity);
             }
         }
 

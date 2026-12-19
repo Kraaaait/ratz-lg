@@ -199,20 +199,20 @@ namespace RatzLg
             return list[id].GetComponent<MoveCube_BOT>();
         }
 
-        /// <summary>Is the shooter with this key alive, and where is it.</summary>
-        public static bool Alive(int key, out Transform where)
+        /// <summary>Is the shooter with this key alive, and its visible model.</summary>
+        public static bool Alive(int key, out GameObject model)
         {
-            where = null;
+            model = null;
             if (key >= HealthModel.BotKeyOffset)
             {
                 var b = Bot(key - HealthModel.BotKeyOffset);
                 if (b == null || b.IsDeath != 0) return false;
-                where = b.transform;
+                model = b.Enemy_Rat_anim != null ? b.Enemy_Rat_anim : b.gameObject;
                 return true;
             }
             var p = Player(key);
             if (p == null || p.IsDeath != 0 || p.IsFrozen != 0) return false;
-            where = p.transform;
+            model = p.Enemy_Rat_anim != null ? p.Enemy_Rat_anim : p.gameObject;
             return true;
         }
 
