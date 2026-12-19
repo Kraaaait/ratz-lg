@@ -44,7 +44,7 @@ To uninstall, delete `ratz-lg.dll`. To remove BepInEx too, delete `winhttp.dll`.
 2. The host presses **F9** to turn the LG mode on or off, and **F10** to turn Vamp on or off. Both can also be switched from the settings panel.
 3. Hold fire to use the lightning gun.
 
-To change settings, press **Esc**. The ratz-lg panel appears next to the game's menu (and in the main menu). Drag it by its title bar to move it, and press **F8** to collapse or expand it. It contains the beam style, colour, width and opacity; the hitsound (with a Test button and a list of the sound files you've added); the health display; the host rules; and key bindings. When the host moves a host slider, the new rules are sent to everyone in the room.
+To change settings, press **Esc**. The ratz-lg panel appears next to the game's menu (and in the main menu). Drag it by its title bar to move it, and press **F8** to collapse or expand it. It contains the beam style, colour, width and opacity; the hitsound (a search box over a 5-row list of the sound files you've added; clicking one selects and plays it); the health display; the host rules; and key bindings. When the host moves a host slider, the new rules are sent to everyone in the room.
 
 The host's settings are saved in the room, so every modded player uses the same rules.
 

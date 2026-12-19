@@ -13,7 +13,7 @@ namespace RatzLg
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "ratz.lg";
-        public const string Version = "0.4.0";
+        public const string Version = "0.4.1";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -127,7 +127,7 @@ namespace RatzLg
 
         private void HostKeys()
         {
-            if (MainSettingsV2.Chatting || _window.Rebinding || !RoomSettings.RoomAllowsMod() || !RoomSettings.IsHost) return;
+            if (MainSettingsV2.Chatting || _window.Rebinding || _window.Typing || !RoomSettings.RoomAllowsMod() || !RoomSettings.IsHost) return;
 
             bool on = RoomSettings.Active, vamp = RoomSettings.Vamp;
             if (Input.GetKeyDown(_toggleKey.Value)) on = !on;
@@ -163,6 +163,26 @@ namespace RatzLg
         }
 
         private void OnApplicationQuit() { SaveConfig(); }
+
+        private bool _chatWasOpen;
+
+        /// <summary>Enter while typing in the sound search would toggle the game's chat
+        /// (the game checks the chat key even with the menu open), so undo that.</summary>
+        private void LateUpdate()
+        {
+            try
+            {
+                bool chat = MainSettingsV2.Chatting;
+                if (chat && !_chatWasOpen && _window.Typing)
+                {
+                    MainSettingsV2.Chatting = false;
+                    MainSettingsV2.ChatMessage = string.Empty;
+                    chat = false;
+                }
+                _chatWasOpen = chat;
+            }
+            catch { }
+        }
 
         // ---- health bookkeeping ---------------------------------------------------------
 

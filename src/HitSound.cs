@@ -15,6 +15,7 @@ namespace RatzLg
         private readonly AudioSource _src;
         private AudioClip _builtIn, _custom;
         private string _loadedName;
+        private bool _loading, _previewWhenLoaded;
         private float _last = -10f;
 
         public HitSound(Plugin p)
@@ -35,22 +36,34 @@ namespace RatzLg
             if (name == _loadedName) return;
             _loadedName = name;
             _custom = null;
+            _loading = false;
             if (name.Length == 0) return;
 
             string path = Path.Combine(Folder, name);
             if (!File.Exists(path)) { Plugin.Log.LogWarning("Hitsound not found: " + path + " (using built-in)"); return; }
-            _p.StartCoroutine(Load(path));
+            _loading = true;
+            _p.StartCoroutine(Load(path, name));
         }
 
-        private IEnumerator Load(string path)
+        private IEnumerator Load(string path, string name)
         {
             var www = new WWW("file:///" + path.Replace('\\', '/'));
             yield return www;
-            if (!string.IsNullOrEmpty(www.error)) { Plugin.Log.LogWarning("Hitsound load failed: " + www.error); yield break; }
+            if (name != _loadedName) yield break;   // a newer pick replaced this one while it loaded
+            _loading = false;
+            if (!string.IsNullOrEmpty(www.error)) { Plugin.Log.LogWarning("Hitsound load failed: " + www.error); _previewWhenLoaded = false; yield break; }
             var clip = www.GetAudioClip(false, false);
-            if (clip == null || clip.length <= 0f) { Plugin.Log.LogWarning("Hitsound unreadable (use 16-bit .wav or .ogg): " + path); yield break; }
+            if (clip == null || clip.length <= 0f) { Plugin.Log.LogWarning("Hitsound unreadable (use 16-bit .wav or .ogg): " + path); _previewWhenLoaded = false; yield break; }
             _custom = clip;
             Plugin.Log.LogInfo("Hitsound loaded: " + Path.GetFileName(path));
+            if (_previewWhenLoaded) { _previewWhenLoaded = false; PlayTest(); }
+        }
+
+        /// <summary>Play the selected sound now, or as soon as it has finished loading.</summary>
+        public void Preview()
+        {
+            if (_loading) _previewWhenLoaded = true;
+            else PlayTest();
         }
 
         public void Play()
