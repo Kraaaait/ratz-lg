@@ -13,7 +13,7 @@ namespace RatzLg
     public sealed class Plugin : BaseUnityPlugin
     {
         public const string Guid = "ratz.lg";
-        public const string Version = "0.2.0";
+        public const string Version = "0.3.0";
 
         internal static ManualLogSource Log;
         internal static Plugin Instance;
@@ -25,7 +25,7 @@ namespace RatzLg
         // Host (written to the room when the host turns modes on or off)
         private ConfigEntry<KeyCode> _toggleKey, _vampKey;
         private ConfigEntry<int> _maxHealth, _damage, _hitIntervalMs;
-        private ConfigEntry<float> _range;
+        private ConfigEntry<float> _range, _botAccuracy;
 
         // Beam (the options of the plusplus QL client)
         private ConfigEntry<BeamStyle> _beamStyle;
@@ -47,6 +47,7 @@ namespace RatzLg
         internal int HitSoundVolume => _hitSoundVolume.Value;
         internal int HitSoundMinIntervalMs => _hitSoundMinInterval.Value;
         internal string HitSoundFile => _hitSoundFile.Value;
+        internal float BotAccuracyScale => _botAccuracy.Value;
 
         private void Awake()
         {
@@ -59,6 +60,7 @@ namespace RatzLg
             _damage = Config.Bind("Host", "Damage", 6, new ConfigDescription("Damage per beam hit (QL: 6-7).", new AcceptableValueRange<int>(1, 200)));
             _hitIntervalMs = Config.Bind("Host", "HitIntervalMs", 50, new ConfigDescription("Milliseconds between beam hits (QL: 50).", new AcceptableValueRange<int>(10, 1000)));
             _range = Config.Bind("Host", "Range", 100f, "Beam range in game units (the rail is 150).");
+            _botAccuracy = Config.Bind("Host", "BotAccuracyScale", 1.0f, new ConfigDescription("Multiplies each bot's chance to hit with every LG cell (1 = their normal rail skill).", new AcceptableValueRange<float>(0.1f, 3f)));
 
             _beamStyle = Config.Bind("Beam", "Style", BeamStyle.Wide, "Off, Wide, Thin or Custom (a flat beam in your colour). White keeps a bolt's own look.");
             _beamColour = Config.Bind("Beam", "Colour", new Color(1f, 1f, 1f, 1f), "Beam colour (hex RRGGBBAA). Tints Wide/Thin, sets Custom.");
@@ -79,7 +81,10 @@ namespace RatzLg
             HitSound.Reload();
             _hitSoundFile.SettingChanged += (s, e) => HitSound.Reload();
 
-            new Harmony(Guid).PatchAll(typeof(PlayerCamPatch));
+            var harmony = new Harmony(Guid);
+            harmony.PatchAll(typeof(PlayerCamPatch));
+            harmony.PatchAll(typeof(BotPatch));
+            harmony.PatchAll(typeof(Stats.PlayerHitPercPatch));
             if (PlayerCamPatch.Replaced != 1)
                 Log.LogError($"Expected to patch 1 fire check in PlayerCam.LateUpdate, patched {PlayerCamPatch.Replaced}. Game update? Mod is inert.");
             else
@@ -95,6 +100,7 @@ namespace RatzLg
                 HostKeys();
                 TrackRespawns();
                 Beams.Tick();
+                Stats.Tick();
             }
             catch (Exception e) { Log.LogWarning("Update: " + e.Message); }
         }
@@ -136,6 +142,7 @@ namespace RatzLg
                 return;
             }
             int max = RoomSettings.MaxHealth;
+            if (!_wasActive) { Stats.ResetAll(); BotGun.ResetAll(); }
             if (!_wasActive || max != _lastMax) { Health.MaxHealth = max; Health.ResetAll(); _down.Clear(); _zeroSince.Clear(); }
             _wasActive = true;
             _lastMax = max;

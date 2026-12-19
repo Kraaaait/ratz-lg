@@ -4,7 +4,7 @@
   <PropertyGroup>
     <TargetFramework>net35</TargetFramework>
     <AssemblyName>ratz-lg</AssemblyName>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <RootNamespace>RatzLg</RootNamespace>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>

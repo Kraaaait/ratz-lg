@@ -83,6 +83,7 @@ namespace RatzLg
                 for (int n = 0; _acc >= interval && n < 4; n++)
                 {
                     _acc -= interval;
+                    Stats.LocalShot();   // QL-style accuracy: every cell fired is a shot
                     if (any) DoHit(p, hit);
                 }
                 if (_acc > interval) _acc = interval;
@@ -94,7 +95,7 @@ namespace RatzLg
                 _sendT -= Time.deltaTime;
                 if (_sendT <= 0f || !_wasFiring)
                 {
-                    Net.SendBeam(true, dir, Vector3.Distance(origin, end), !_wasFiring);
+                    Net.SendBeam(PhotonNetwork.player.ID, true, dir, Vector3.Distance(origin, end), !_wasFiring);
                     _sendT = BeamSendInterval;
                 }
                 _wasFiring = true;
@@ -112,7 +113,7 @@ namespace RatzLg
             if (!_wasFiring) return;
             _wasFiring = false;
             if (p != null) p.Beams.HideLocal();
-            try { Net.SendBeam(false, Vector3.forward, 0f, true); } catch { }
+            try { Net.SendBeam(PhotonNetwork.player.ID, false, Vector3.forward, 0f, true); } catch { }
         }
 
         private static void DoHit(Plugin p, RaycastHit hit)
@@ -122,8 +123,9 @@ namespace RatzLg
 
             int key = target.Value, dmg = RoomSettings.Damage, me = PhotonNetwork.player.ID;
             bool vamp = RoomSettings.Vamp;
+            Stats.LocalHit();
             bool killed = p.Health.ApplyHit(key, dmg, me, vamp);
-            Net.SendDamage(key, dmg, vamp);
+            Net.SendDamage(key, dmg, vamp, me);
             p.HitSound.Play();
             if (killed && !_killQueue.Contains(key)) _killQueue.Add(key);
         }
@@ -195,6 +197,23 @@ namespace RatzLg
             var list = MainNetwork.LocalBotList;
             if (list == null || id < 0 || id >= list.Length || list[id] == null) return null;
             return list[id].GetComponent<MoveCube_BOT>();
+        }
+
+        /// <summary>Is the shooter with this key alive, and where is it.</summary>
+        public static bool Alive(int key, out Transform where)
+        {
+            where = null;
+            if (key >= HealthModel.BotKeyOffset)
+            {
+                var b = Bot(key - HealthModel.BotKeyOffset);
+                if (b == null || b.IsDeath != 0) return false;
+                where = b.transform;
+                return true;
+            }
+            var p = Player(key);
+            if (p == null || p.IsDeath != 0 || p.IsFrozen != 0) return false;
+            where = p.transform;
+            return true;
         }
 
         public static bool ShieldUp(GameObject shield)

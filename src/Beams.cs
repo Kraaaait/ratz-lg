@@ -7,8 +7,9 @@ namespace RatzLg
     public enum BeamStyle { Off, Wide, Thin, Custom }
 
     /// <summary>
-    /// Draws the local beam and one beam per remote shooter. Remote beams start at the
-    /// shooter's model and follow the aim direction they broadcast, smoothed between updates.
+    /// Draws the local beam and one beam per other shooter (players and bots, by shooter key).
+    /// Those beams start at the shooter's model and follow the aim direction they broadcast,
+    /// smoothed between updates.
     /// </summary>
     internal sealed class Beams
     {
@@ -59,8 +60,8 @@ namespace RatzLg
             foreach (var kv in _remotes)
             {
                 var r = kv.Value;
-                var pl = Entities.Player(kv.Key);
-                bool alive = pl != null && pl.IsDeath == 0 && pl.IsFrozen == 0;
+                Transform shooter;
+                bool alive = Entities.Alive(kv.Key, out shooter);
                 if (!show || !r.Firing || !alive || Time.time - r.LastSeen > RemoteTimeout)
                 {
                     r.Line.Hide();
@@ -70,7 +71,7 @@ namespace RatzLg
                 r.Dir = Vector3.Slerp(r.Dir, r.TargetDir, k).normalized;
                 r.Length = Mathf.Lerp(r.Length, r.TargetLength, k);
 
-                Vector3 start = pl.transform.position + Vector3.up * EyeHeight;
+                Vector3 start = shooter.position + Vector3.up * EyeHeight;
                 r.Line.Draw(start, start + r.Dir * r.Length, _p.Style, _p.BeamColour, _p.BeamWidth, _p.BeamOpacity);
             }
         }

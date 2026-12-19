@@ -2,7 +2,7 @@ using System;
 using RatzLg;
 
 // Run with: dotnet run --project tests
-static class HealthModelTests
+static class LogicTests
 {
     static int fails;
     static void Check(string name, bool ok) { Console.WriteLine((ok ? "PASS " : "FAIL ") + name); if (!ok) fails++; }
@@ -45,6 +45,17 @@ static class HealthModelTests
         var bot = HealthModel.BotKeyOffset + 3;
         h.ApplyHit(bot, 30, 1, false);
         Check("bots have their own health", h.Get(bot) == 70 && h.Get(3) == 100);
+
+        var acc = new Accuracy();
+        Check("accuracy is 0 before any shot", acc.Percent == 0);
+        for (int i = 0; i < 20; i++) { acc.Shot(); if (i % 4 != 3) acc.Hit(); }   // 15 of 20 cells hit
+        Check($"cells hit / cells fired (15/20 = {acc.Percent}%)", acc.Percent == 75);
+        acc.Reset(); for (int i = 0; i < 3; i++) acc.Shot(); acc.Hit();
+        Check($"rounds to nearest (1/3 = {acc.Percent}%)", acc.Percent == 33);
+        acc.Reset(); acc.Shot(); acc.Hit(); acc.Hit();
+        Check("hits can never exceed shots", acc.Percent == 100 && acc.Hits == 1);
+        acc.Reset(); for (int i = 0; i < 200; i++) acc.Shot(); acc.Hit();
+        Check($"1/200 rounds half up ({acc.Percent}%)", acc.Percent == 1);
 
         Console.WriteLine(fails == 0 ? "all passed" : fails + " failed");
         return fails;

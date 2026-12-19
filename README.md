@@ -8,7 +8,9 @@ This is an unofficial fan mod. It isn't affiliated with or endorsed by the RATZ 
 
 - **Lightning gun.** Holding fire deals damage every 50 ms (6 per hit by default, as in QL). The rail is disabled while the mode is on.
 - **Health.** Everyone spawns with the same health (100 by default), and it resets on respawn or thaw. Your health appears at the bottom centre of the screen.
-- **Beams for everyone.** Each player's beam is broadcast to the room and drawn from their model, so you can see who is shooting at whom.
+- **Beams for everyone.** Each player's and bot's beam is broadcast to the room and drawn from their model, so you can see who is shooting at whom.
+- **Bots use the LG too.** Each bot fires cells at its target and hits each one with its normal skill-based chance, so better bots track better.
+- **LG accuracy on the scoreboard.** Accuracy is counted the QL way: cells that hit divided by cells fired. It covers players and bots and is synced to everyone.
 - **Beam options** based on the plusplus QL client:
   - Style: Off, Wide, Thin, or Custom (a flat beam in your colour)
   - Colour
@@ -54,6 +56,7 @@ Settings live in `BepInEx/config/ratz.lg.cfg`, which is created on first launch.
 | Host | `Damage` | 6 | Damage per beam hit |
 | Host | `HitIntervalMs` | 50 | Time between beam hits |
 | Host | `Range` | 100 | Beam range in game units (the rail's is 150) |
+| Host | `BotAccuracyScale` | 1.0 | Multiplies each bot's chance to hit with every cell (0.1–3) |
 | Beam | `Style` | Wide | Off, Wide, Thin or Custom |
 | Beam | `Colour` | FFFFFFFF | Tints Wide and Thin; sets the Custom colour |
 | Beam | `WidthPercent` | 100 | 20–300 |
@@ -70,7 +73,9 @@ Host settings take effect when the host presses F9 or F10.
 ## How it works
 
 - **Fire key.** A Harmony transpiler replaces the single `Input.GetKey(InputFire)` call in `PlayerCam.LateUpdate`. With the mode off, it returns the normal key state, so the game is unchanged. With the mode on, it runs the lightning gun and reports fire as not pressed, so the rail never fires.
-- **Networking.** Damage and beam aim travel as Photon custom events (codes 171 and 172). RATZ doesn't use custom events, so players without the mod ignore them. Every modded client applies the same damage events to its own copy of the health table.
+- **Bots.** Bot AI runs only on the host, so the mod runs bots there too. It holds each bot's rail on cooldown and fires LG cells at the bot's current target. Each cell uses the same hit roll as the bot's rail (`Hitrate` × its "target standing still" bonus). Bot kills use the game's own `BotKillPlayer` and `BotKillBot` calls.
+- **Accuracy.** The scoreboard shows `HitPerc`. The mod overrides it with LG accuracy on each player's own client, and RATZ already syncs that value to everyone. RATZ doesn't sync bot accuracy, so the host sends it once a second. Counters reset when LG mode turns on.
+- **Networking.** Damage and beam aim travel as Photon custom events (codes 171 and 172, plus 173 for bot accuracy). RATZ doesn't use custom events, so players without the mod ignore them. Every modded client applies the same damage events to its own copy of the health table.
 - **Kills.** When the shooter brings a target to 0 HP, the mod sets `MainNetwork.PlayerHit`. That sends the kill to the host through the game's normal `SendKill` call. If the host rejects a kill, the target's health is restored after 2 seconds, so nobody can get stuck at 0 HP and become unkillable.
 - **Room settings.** Host settings are Photon room properties (`lgmod`, `lgvamp`, `lghp`, `lgdmg`, `lgrate`, `lgrange`).
 - **No copied assets.** The beam textures and the hitsound are generated in code. No Quake Live assets are included.
